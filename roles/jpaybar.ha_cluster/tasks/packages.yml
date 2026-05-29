@@ -1,0 +1,38 @@
+---
+# =============================================================================
+# jpaybar.ha_cluster -- tasks/packages.yml
+# Instalar paquetes HA + DRBD
+# Todos los nodos
+# =============================================================================
+
+- name: "PACKAGES | Instalar dependencias de Ansible para firewalld"
+  ansible.builtin.dnf:
+    name: "{{ ansible_node_deps }}"
+    state: present
+  tags: [packages, firewall]
+
+- name: "PACKAGES | Instalar paquetes HA"
+  ansible.builtin.dnf:
+    name: "{{ ha_packages }}"
+    state: present
+  tags: [packages, ha]
+
+- name: "PACKAGES | Instalar drbd-utils"
+  ansible.builtin.dnf:
+    name: "{{ drbd_packages }}"
+    state: present
+  tags: [packages, drbd]
+
+- name: "PACKAGES | Instalar modulo kernel DRBD desde ELRepo"
+  ansible.builtin.dnf:
+    name: "{{ drbd_kernel_module_package }}"
+    state: present
+    enablerepo: elrepo
+  tags: [packages, drbd]
+
+- name: "PACKAGES | Instalar paquetes qdevice (solo ha-qdevice)"
+  ansible.builtin.dnf:
+    name: "{{ qdevice_packages }}"
+    state: present
+  when: inventory_hostname == qdevice_hostname
+  tags: [packages, qdevice]

@@ -1,0 +1,28 @@
+---
+# =============================================================================
+# jpaybar.ha_cluster — tasks/nfs.yml
+# Configuración NFS — generación de /etc/exports
+# El servicio nfs-server lo gestiona Pacemaker, no systemd
+# =============================================================================
+
+- name: "NFS | Crear /etc/exports con la exportación HA"
+  ansible.builtin.template:
+    src: exports.j2
+    dest: /etc/exports
+    owner: root
+    group: root
+    mode: '0644'
+  become: true
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [nfs]
+
+- name: "NFS | Ajustar permisos directorio export"
+  ansible.builtin.file:
+    path: "{{ nfs_export_path }}"
+    state: directory
+    mode: '0755'
+    owner: "{{ nfs_anon_uid }}"
+    group: "{{ nfs_anon_gid }}"
+  become: true
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [nfs]

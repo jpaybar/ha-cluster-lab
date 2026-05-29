@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# jpaybar.ha_cluster — tasks/fencing_xvm.yml
+# Gestión de fencing con fence_xvm (multicast, sin SSH)
+# La clave compartida se genera en el host KVM (script bash) y se distribuye
+# a los nodos del cluster via Ansible
+# =============================================================================
+
+- name: Leer clave fence_xvm desde host KVM
+  ansible.builtin.slurp:
+    src: "{{ fence_xvm_key_file }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: fence_xvm_key_content
+  tags: [fencing_xvm]
+
+- name: Distribuir clave fence_xvm a los nodos
+  ansible.builtin.copy:
+    content: "{{ fence_xvm_key_content['content'] | b64decode }}"
+    dest: "{{ fence_xvm_key_file }}"
+    mode: '0600'
+    owner: root
+    group: root
+  become: true
+  tags: [fencing_xvm]
+

@@ -1,0 +1,100 @@
+---
+# =============================================================================
+# jpaybar.ha_cluster -- tasks/drbd.yml
+# Configurar DRBD: global_common.conf + recurso r0 + create-md + up
+# Todos los nodos cluster (no qdevice)
+# =============================================================================
+
+- name: "DRBD | Desplegar global_common.conf"
+  ansible.builtin.template:
+    src: drbd_global_common.conf.j2
+    dest: /etc/drbd.d/global_common.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [drbd]
+
+- name: "DRBD | Desplegar recurso r0"
+  ansible.builtin.template:
+    src: drbd_r0.res.j2
+    dest: /etc/drbd.d/{{ drbd_resource_name }}.res
+    owner: root
+    group: root
+    mode: "0644"
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [drbd]
+
+- name: "DRBD | Cargar modulo kernel drbd"
+  community.general.modprobe:
+    name: drbd
+    state: present
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [drbd]
+
+- name: "DRBD | Bajar recurso (si estaba activo)"
+  ansible.builtin.command:
+    cmd: drbdadm down {{ drbd_resource_name }}
+  failed_when: false
+  changed_when: false
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [drbd]
+
+- name: "DRBD | Limpiar metadatos existentes"
+  ansible.builtin.command:
+    cmd: drbdadm wipe-md {{ drbd_resource_name }} --force
+  failed_when: false
+  changed_when: false
+  register: wipe_result
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [drbd]
+
+- name: "DRBD | Comprobar si metadata DRBD ya existe"
+  ansible.builtin.command:
+    cmd: drbdadm status {{ drbd_resource_name }}
+  register: drbd_md_check
+  failed_when: false
+  changed_when: false
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [drbd]
+
+- name: "DRBD | Inicializar metadata (create-md)"
+  ansible.builtin.command:
+    cmd: drbdadm create-md {{ drbd_resource_name }} --force --max-peers 1
+  when:
+    - inventory_hostname in groups['ha_cluster_nodes']
+    - drbd_md_check.rc != 0
+  tags: [drbd]
+
+- name: "DRBD | Comprobar si recurso DRBD ya está levantado"
+  ansible.builtin.command:
+    cmd: drbdadm status {{ drbd_resource_name }}
+  register: drbd_status_check
+  failed_when: false
+  changed_when: false
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [drbd]
+
+- name: "DRBD | Levantar recurso DRBD"
+  ansible.builtin.command:
+    cmd: drbdadm up {{ drbd_resource_name }}
+  when:
+    - inventory_hostname in groups['ha_cluster_nodes']
+    - drbd_status_check.rc != 0
+  tags: [drbd]
+
+- name: "DRBD | Promover nodo primario (--force, solo ha-san01)"
+  ansible.builtin.command:
+    cmd: drbdadm primary {{ drbd_resource_name }} --force
+  when: inventory_hostname == cluster_primary_node
+  ignore_errors: true
+  tags: [drbd]
+
+- name: "DRBD | Crear filesystem {{ drbd_fs_type }} sobre {{ drbd_device }}"
+  community.general.filesystem:
+    fstype: "{{ drbd_fs_type }}"
+    dev: "{{ drbd_device }}"
+    force: false
+  when:
+    - inventory_hostname == cluster_primary_node
+  tags: [drbd]

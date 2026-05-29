@@ -1,0 +1,11 @@
+---
+# =============================================================================
+# ha-cluster-lab -- group_vars/all.yml
+# Variables de entorno -- ajustar antes de lanzar el playbook
+# =============================================================================
+
+# Usuario en el host KVM para fencing virsh
+kvm_host_user: "{{ lookup('env', 'USER') }}"
+
+# Password del usuario hacluster (pcs auth)
+cluster_user_pass: "hacluster"

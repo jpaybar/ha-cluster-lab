@@ -1,0 +1,21 @@
+# =============================================================================
+# drbd_global_common.conf.j2 -- Configuracion global DRBD
+# Gestionado por Ansible -- jpaybar.ha_cluster
+# =============================================================================
+
+global {
+    usage-count no;
+}
+
+common {
+    net {
+        protocol     {{ drbd_protocol }};
+        verify-alg   {{ drbd_verify_alg }};
+    }
+    disk {
+        on-io-error  detach;
+    }
+    syncer {
+        rate         {{ drbd_rate }};
+    }
+}

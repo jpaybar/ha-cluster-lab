@@ -1,0 +1,11 @@
+---
+# =============================================================================
+# ha-cluster-lab -- site.yml
+# Playbook principal
+# =============================================================================
+
+- name: "HA Cluster -- configurar todos los nodos"
+  hosts: ha_cluster_nodes:ha_cluster_qdevice
+  become: true
+  roles:
+    - jpaybar.ha_cluster

@@ -1,3 +1,19 @@
-#SPDX-License-Identifier: MIT-0
 ---
-# handlers file for jpaybar.ha_cluster
+# =============================================================================
+# jpaybar.ha_cluster — handlers/main.yml
+# =============================================================================
+
+- name: restart corosync
+  ansible.builtin.service:
+    name: corosync
+    state: restarted
+
+- name: restart pacemaker
+  ansible.builtin.service:
+    name: pacemaker
+    state: restarted
+
+- name: restart pcsd
+  ansible.builtin.service:
+    name: pcsd
+    state: restarted

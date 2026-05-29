@@ -1,3 +1,43 @@
-#SPDX-License-Identifier: MIT-0
 ---
-# tasks file for jpaybar.ha_cluster
+# =============================================================================
+# jpaybar.ha_cluster — tasks/main.yml
+# Orquestador principal — controla el orden de ejecución de todas las fases
+# =============================================================================
+
+- name: "FASE 1 | Configurar repositorios (ELRepo + RHSM HA)"
+  ansible.builtin.import_tasks: repos.yml
+  tags: [repos]
+
+- name: "FASE 2 | Instalar paquetes HA + DRBD"
+  ansible.builtin.import_tasks: packages.yml
+  tags: [packages]
+
+- name: "FASE 3 | Configurar fencing fence_xvm (multicast, sin SSH)"
+  ansible.builtin.import_tasks: fencing_xvm.yml
+  tags: [fencing_xvm]
+
+- name: "FASE 4 | Configurar DRBD (global_common + recurso r0 + create-md)"
+  ansible.builtin.import_tasks: drbd.yml
+  tags: [drbd]
+
+- name: "FASE 5 | Desplegar configuración Corosync"
+  ansible.builtin.import_tasks: corosync.yml
+  tags: [corosync]
+
+- name: "FASE 6 | Habilitar pcsd y establecer password hacluster"
+  ansible.builtin.import_tasks: pacemaker.yml
+  tags: [pacemaker]
+
+- name: "FASE 7 | Gestión centralizada de reglas firewall"
+  ansible.builtin.import_tasks: firewall.yml
+  tags: [firewall]
+
+- name: "FASE 8 | Configurar exportaciones NFS"
+  ansible.builtin.import_tasks: nfs.yml
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [nfs]
+
+- name: "FASE 9 | Inicializar cluster (solo nodo primario)"
+  ansible.builtin.import_tasks: cluster_init.yml
+  when: inventory_hostname == cluster_primary_node
+  tags: [cluster_init]

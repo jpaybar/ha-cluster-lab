@@ -17,7 +17,7 @@
 set -euo pipefail
 
 # ------------------------------------------------------------------------------
-# CARGAR CREDENCIALES — fichero .env en el mismo directorio que el script
+# CARGAR CREDENCIALES -- fichero .env en el mismo directorio que el script
 # ------------------------------------------------------------------------------
 
 ENV_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/.env"
@@ -39,7 +39,7 @@ if [[ -z "${RH_USERNAME:-}" || -z "${RH_PASSWORD:-}" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# VARIABLES — ajusta aquí los recursos y rutas antes de ejecutar
+# VARIABLES -- ajusta aquí los recursos y rutas antes de ejecutar
 # ------------------------------------------------------------------------------
 
 VM_NAMES=("ha-san01" "ha-san02" "ha-qdevice")
@@ -76,10 +76,10 @@ SSH_PUB_KEY="${HOME}/.ssh/id_rsa.pub"
 LIBVIRT_NETWORK_MGMT="default"       # 192.168.122.0/24
 LIBVIRT_NETWORK_CLUSTER="br-cluster" # 10.10.10.0/30
 
-# Ruta del script — para construir rutas relativas portables
+# Ruta del script -- para construir rutas relativas portables
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Inventario existente — ruta relativa al script, portable entre usuarios
+# Inventario existente -- ruta relativa al script, portable entre usuarios
 INVENTORY="${SCRIPT_DIR}/../inventory/hosts.yml"
 
 # Directorio temporal para ficheros cloud-init
@@ -172,7 +172,7 @@ check_prerequisites() {
         msg_error "No se encuentra la imagen RHEL 9 '${BASE_IMAGE_RHEL9}' en ${BASE_IMAGE_DIR}."
         echo ""
         echo "    Descárgala desde:"
-        echo "      https://access.redhat.com/downloads → Red Hat Enterprise Linux 9 → KVM Guest Image"
+        echo "      https://access.redhat.com/downloads -> Red Hat Enterprise Linux 9 -> KVM Guest Image"
         echo ""
         exit 1
     fi
@@ -262,7 +262,6 @@ write_files:
       ${ip_qdevice}  ${name_qdevice}.lab.local ${name_qdevice}
 
 package_update: true
-package_upgrade: true
 
 packages:
   - wget
@@ -387,6 +386,61 @@ reserve_ip() {
     virsh net-update "${LIBVIRT_NETWORK_MGMT}" add ip-dhcp-host \
         "<host mac='${MAC}' ip='${IP}'/>" \
         --live --config
+}
+
+setup_fence_packages() {
+    msg_section "Paquetes fence-virt / fence-virtd"
+    if dpkg -l | grep -qE "^ii\s+fence-virt\s" && dpkg -l | grep -qE "^ii\s+fence-virtd\s"; then
+        msg_ok "fence-virt y fence-virtd ya instalados -- omitiendo"
+    else
+        msg_info "Instalando fence-virt y fence-virtd..."
+        sudo apt install -y fence-virt fence-virtd && msg_ok "Paquetes instalados" || { msg_error "Fallo al instalar paquetes fence"; exit 1; }
+    fi
+}
+
+setup_fence_config() {
+    local conf="/etc/fence_virt.conf"
+    msg_section "Configuración fence_virtd"
+    if [[ -f "$conf" ]]; then
+        msg_ok "$conf ya existe -- omitiendo"
+    else
+        msg_info "Generando $conf..."
+        sudo tee "$conf" > /dev/null <<'EOF'
+backends {
+    libvirt {
+        uri = "qemu:///system";
+    }
+}
+listeners {
+    multicast {
+        key_file = "/etc/fence_virt.key";
+        interface = "virbr0";
+        port = "1229";
+        address = "225.0.0.12";
+        family = "ipv4";
+    }
+}
+fence_virtd {
+    backend = "libvirt";
+    listener = "multicast";
+    module_path = "/usr/lib/x86_64-linux-gnu/fence-virt/";
+}
+EOF
+        msg_ok "$conf generado"
+    fi
+    sudo systemctl restart fence_virtd
+    msg_ok "fence_virtd reiniciado"
+}
+
+setup_fence_key_permissions() {
+    local key="/etc/fence_virt.key"
+    msg_section "Permisos clave fence_virtd"
+    if [[ ! -f "$key" ]]; then
+        msg_warn "$key no existe -- omitiendo"
+        return
+    fi
+    sudo chown "${USER}:${USER}" "$key"
+    msg_ok "Propietario de $key ajustado a ${USER}"
 }
 
 wait_for_ssh() {
@@ -581,4 +635,9 @@ done
 update_known_hosts
 update_etc_hosts
 update_inventory
+# --- Fencing fence_xvm ---
+setup_fence_packages
+setup_fence_config
+setup_fence_key_permissions
+
 print_summary

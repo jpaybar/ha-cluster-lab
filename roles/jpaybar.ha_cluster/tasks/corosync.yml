@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# jpaybar.ha_cluster -- tasks/corosync.yml
+# Desplegar configuracion Corosync
+# Todos los nodos cluster (no qdevice)
+# =============================================================================
+
+- name: "COROSYNC | Crear directorio de logs"
+  ansible.builtin.file:
+    path: /var/log/cluster
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [corosync]
+
+- name: "COROSYNC | Desplegar corosync.conf"
+  ansible.builtin.template:
+    src: corosync.conf.j2
+    dest: /etc/corosync/corosync.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  notify: restart corosync
+  tags: [corosync]

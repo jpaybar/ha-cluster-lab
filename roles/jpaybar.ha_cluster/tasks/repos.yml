@@ -1,0 +1,38 @@
+---
+# =============================================================================
+# jpaybar.ha_cluster -- tasks/repos.yml
+# Configurar repositorios: ELRepo + RHSM HA + ResilientsStorage
+# Todos los nodos
+# =============================================================================
+
+- name: "REPOS | Importar clave GPG de ELRepo"
+  ansible.builtin.rpm_key:
+    key: "{{ elrepo_gpg_key_url }}"
+    state: present
+  tags: [repos, elrepo]
+
+- name: "REPOS | Instalar ELRepo desde RPM remoto"
+  ansible.builtin.dnf:
+    name: "{{ elrepo_rpm_url }}"
+    state: present
+  tags: [repos, elrepo]
+
+- name: "REPOS | Habilitar repositorio ELRepo"
+  community.general.ini_file:
+    path: "{{ elrepo_repo_file }}"
+    section: elrepo
+    option: enabled
+    value: "1"
+  tags: [repos, elrepo]
+
+- name: "REPOS | Habilitar repo HA (RHSM)"
+  community.general.rhsm_repository:
+    name: "{{ rhsm_ha_repo }}"
+    state: enabled
+  tags: [repos, rhsm]
+
+- name: "REPOS | Habilitar repo Resilient Storage (RHSM)"
+  community.general.rhsm_repository:
+    name: "{{ rhsm_resilientstorage_repo }}"
+    state: enabled
+  tags: [repos, rhsm]

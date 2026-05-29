@@ -1,3 +1,145 @@
-#SPDX-License-Identifier: MIT-0
 ---
-# defaults file for jpaybar.ha_cluster
+# =============================================================================
+# jpaybar.ha_cluster — defaults/main.yml
+# Cluster HA activo/pasivo 2 nodos | RHEL 9 | Pacemaker + Corosync + DRBD
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# CLUSTER — identidad y autenticación
+# -----------------------------------------------------------------------------
+cluster_name: "ha-cluster"
+cluster_user: "hacluster"
+cluster_user_pass: "hacluster"          # Cambiar en producción / usar Vault
+
+# Nodo primario: aquí se ejecuta pcs cluster setup + init
+cluster_primary_node: "ha-san01"
+
+# -----------------------------------------------------------------------------
+# RED — interfaces y direcciones
+# -----------------------------------------------------------------------------
+
+# Red de gestión (libvirt default — 192.168.122.0/24)
+ha_node1_mgmt_ip: "192.168.122.11"
+ha_node2_mgmt_ip: "192.168.122.12"
+ha_node1_hostname: "ha-san01"
+ha_node2_hostname: "ha-san02"
+
+# Red de cluster (Corosync ring0 + replicación DRBD — 10.10.10.0/30)
+ha_node1_cluster_ip: "10.10.10.1"
+ha_node2_cluster_ip: "10.10.10.2"
+cluster_network_interface: "eth1"       # Interfaz que usa la red br-cluster en las VMs
+
+# VIP flotante (misma red mgmt — se mueve entre nodos)
+cluster_vip: "192.168.122.10"
+cluster_vip_cidr: "24"
+cluster_vip_nic: "eth0"                 # NIC donde se levanta la VIP
+
+# qdevice — árbitro de quorum (nodo externo, sin voto en recursos)
+qdevice_host: "192.168.122.13"
+qdevice_hostname: "ha-qdevice"
+qdevice_algorithm: "ffsplit"            # ffsplit = tie-breaker simple para 2 nodos
+
+# -----------------------------------------------------------------------------
+# COROSYNC — transporte y timeouts
+# -----------------------------------------------------------------------------
+corosync_transport: "knet"              # knet (RHEL 9 default, cifrado + multilink)
+corosync_ring0_interface: "{{ cluster_network_interface }}"
+corosync_expected_votes: "2"
+corosync_two_node: "1"                  # Activo cuando no hay qdevice configurado aún
+corosync_token_timeout: "5000"          # ms — aumentar en entornos lentos
+corosync_join_timeout: "60"             # ms
+corosync_consensus_timeout: "6000"      # ms (debe ser > token_timeout * 1.2)
+
+# -----------------------------------------------------------------------------
+# PACEMAKER — propiedades globales del cluster
+# -----------------------------------------------------------------------------
+pacemaker_no_quorum_policy: "stop"      # stop | freeze | ignore | suicide
+pacemaker_stonith_enabled: "true"       # NUNCA false en producción
+pacemaker_migration_threshold: "3"      # Fallos antes de mover recurso al otro nodo
+pacemaker_resource_stickiness: "100"    # Preferencia por nodo actual (evita bouncing)
+
+# -----------------------------------------------------------------------------
+# FENCING — fence_xvm sobre host KVM (multicast, sin SSH)
+# -----------------------------------------------------------------------------
+fence_agent: "fence_xvm"
+fence_xvm_key_file: "/etc/fence_virt.key"
+fence_xvm_multicast_address: "225.0.0.12"
+fence_xvm_port: "1229"
+fence_xvm_node1: "ha-san01"
+fence_xvm_node2: "ha-san02"
+
+# -----------------------------------------------------------------------------
+# DRBD — dispositivo y recurso
+# -----------------------------------------------------------------------------
+drbd_resource_name: "r0"
+drbd_device: "/dev/drbd0"
+drbd_disk_node1: "/dev/vdb"             # Disco raw sin particionar
+drbd_disk_node2: "/dev/vdb"
+drbd_meta_disk: "internal"             # Metadata al final del mismo disco
+drbd_protocol: "C"                      # C = síncrono (consistencia garantizada)
+drbd_port: "7789"
+drbd_rate: "100M"                       # Velocidad máx replicación
+drbd_verify_alg: "sha1"
+
+# Dirección de replicación — usa la red cluster (ring0)
+drbd_node1_address: "{{ ha_node1_cluster_ip }}"
+drbd_node2_address: "{{ ha_node2_cluster_ip }}"
+
+# Filesystem sobre DRBD
+drbd_fs_type: "xfs"
+drbd_mount_point: "/srv/nfs"
+drbd_mount_opts: "defaults,noatime"
+
+# -----------------------------------------------------------------------------
+# NFS — exportación del filesystem HA
+# -----------------------------------------------------------------------------
+nfs_export_path: "{{ drbd_mount_point }}"
+nfs_export_clients: "192.168.122.0/24(rw,sync,all_squash,anonuid={{ nfs_anon_uid }},anongid={{ nfs_anon_gid }},no_subtree_check)"
+nfs_service_name: "nfs-server"
+nfs_port: "2049"
+nfs_anon_uid: "1000"
+nfs_anon_gid: "1000"
+
+# -----------------------------------------------------------------------------
+# PAQUETES
+# -----------------------------------------------------------------------------
+
+# Dependencias Ansible en los nodos
+ansible_node_deps:
+  - python3-firewall
+  - firewalld
+
+ha_packages:
+  - pacemaker
+  - pacemaker-cli
+  - corosync
+  - pcs
+  - fence-agents-all
+  - fence-virt
+  - resource-agents
+  - nfs-utils
+  - psmisc
+  - corosync-qdevice
+
+# Paquetes DRBD — requieren ELRepo (kmod-drbd9x) o RHEL HA repos
+drbd_packages:
+  - drbd9x-utils
+
+drbd_kernel_module_package: "kmod-drbd9x-9.3.1-1.el9_7.elrepo"   # ELRepo — RHEL 9
+
+# Paquetes qdevice — solo en ha-qdevice
+qdevice_packages:
+  - corosync-qnetd
+  - pcs
+
+# -----------------------------------------------------------------------------
+# REPOSITORIOS
+# -----------------------------------------------------------------------------
+elrepo_rpm_url: "https://www.elrepo.org/elrepo-release-9.el9.elrepo.noarch.rpm"
+elrepo_gpg_key_url: "https://www.elrepo.org/RPM-GPG-KEY-elrepo.org"
+elrepo_repo_file: "/etc/yum.repos.d/elrepo.repo"
+
+# RHSM repos adicionales (requiere suscripción con HA)
+rhsm_ha_repo: "rhel-9-for-x86_64-highavailability-rpms"
+rhsm_resilientstorage_repo: "rhel-9-for-x86_64-resilientstorage-rpms"
+

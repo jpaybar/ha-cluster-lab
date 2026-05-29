@@ -1,0 +1,48 @@
+---
+# =============================================================================
+# jpaybar.ha_cluster — tasks/firewall.yml
+# Gestión centralizada de reglas firewall por grupo de nodos
+# ha_cluster_nodes : high-availability + fence_xvm + DRBD + NFS
+# ha_cluster_qdevice: high-availability (solo pcsd puerto 2224)
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Todos los hosts — firewalld activo
+# -----------------------------------------------------------------------------
+
+- name: "FIREWALL | Habilitar y arrancar firewalld"
+  ansible.builtin.service:
+    name: firewalld
+    state: started
+    enabled: true
+  tags: [firewall]
+
+# -----------------------------------------------------------------------------
+# Todos los hosts — servicio high-availability (pcsd 2224 + corosync)
+# -----------------------------------------------------------------------------
+
+- name: "FIREWALL | Abrir servicio high-availability"
+  ansible.posix.firewalld:
+    service: high-availability
+    permanent: true
+    state: enabled
+    immediate: true
+  tags: [firewall]
+
+# -----------------------------------------------------------------------------
+# Solo nodos cluster — fence_xvm + DRBD + NFS
+# -----------------------------------------------------------------------------
+
+- name: "FIREWALL | Abrir puertos fence_xvm, DRBD y NFS en nodos cluster"
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop:
+    - "{{ fence_xvm_port }}/tcp"
+    - "{{ fence_xvm_port }}/udp"
+    - "{{ drbd_port }}/tcp"
+    - "{{ nfs_port }}/tcp"
+  when: inventory_hostname in groups['ha_cluster_nodes']
+  tags: [firewall]

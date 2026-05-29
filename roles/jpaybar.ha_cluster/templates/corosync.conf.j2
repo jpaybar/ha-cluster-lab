@@ -1,0 +1,44 @@
+# =============================================================================
+# corosync.conf.j2 -- Configuracion Corosync
+# Gestionado por Ansible -- jpaybar.ha_cluster
+# =============================================================================
+
+totem {
+    version:            2
+    cluster_name:       {{ cluster_name }}
+    transport:          {{ corosync_transport }}
+    token:              {{ corosync_token_timeout }}
+    join:               {{ corosync_join_timeout }}
+    consensus:          {{ corosync_consensus_timeout }}
+
+    interface {
+        linknumber:     0
+        knet_link_priority: 1
+    }
+}
+
+nodelist {
+    node {
+        ring0_addr:     {{ ha_node1_cluster_ip }}
+        name:           {{ ha_node1_hostname }}
+        nodeid:         1
+    }
+    node {
+        ring0_addr:     {{ ha_node2_cluster_ip }}
+        name:           {{ ha_node2_hostname }}
+        nodeid:         2
+    }
+}
+
+quorum {
+    provider:           corosync_votequorum
+    two_node:           {{ corosync_two_node }}
+    expected_votes:     {{ corosync_expected_votes }}
+}
+
+logging {
+    to_logfile:         yes
+    logfile:            /var/log/cluster/corosync.log
+    to_syslog:          yes
+    timestamp:          on
+}

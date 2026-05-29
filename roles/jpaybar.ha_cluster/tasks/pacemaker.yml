@@ -1,0 +1,37 @@
+---
+# =============================================================================
+# jpaybar.ha_cluster -- tasks/pacemaker.yml
+# Habilitar pcsd + establecer password hacluster
+# Todos los nodos cluster (no qdevice)
+# =============================================================================
+
+- name: "PACEMAKER | Inicializar NSS DB para corosync-qnetd en qdevice"
+  ansible.builtin.command:
+    cmd: corosync-qnetd-certutil -i
+    creates: /etc/corosync/qnetd/nssdb/qnetd-cacert.crt
+  become: true
+  when: inventory_hostname in groups['ha_cluster_qdevice']
+  tags: [pacemaker]
+
+- name: "PACEMAKER | Habilitar y arrancar corosync-qnetd en qdevice"
+  ansible.builtin.service:
+    name: corosync-qnetd
+    state: started
+    enabled: true
+  when: inventory_hostname in groups['ha_cluster_qdevice']
+  tags: [pacemaker]
+
+- name: "PACEMAKER | Habilitar y arrancar pcsd"
+  ansible.builtin.service:
+    name: pcsd
+    state: started
+    enabled: true
+  tags: [pacemaker]
+
+- name: "PACEMAKER | Establecer password usuario hacluster"
+  ansible.builtin.user:
+    name: "{{ cluster_user }}"
+    password: "{{ cluster_user_pass | password_hash('sha512') }}"
+    update_password: always
+    password_lock: false
+  tags: [pacemaker]

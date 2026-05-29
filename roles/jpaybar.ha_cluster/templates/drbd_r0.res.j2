@@ -1,0 +1,19 @@
+# =============================================================================
+# drbd_r0.res.j2 -- Recurso DRBD r0
+# Gestionado por Ansible -- jpaybar.ha_cluster
+# =============================================================================
+
+resource {{ drbd_resource_name }} {
+    device      {{ drbd_device }};
+    meta-disk   {{ drbd_meta_disk }};
+
+    on {{ ha_node1_hostname }} {
+        address     {{ drbd_node1_address }}:{{ drbd_port }};
+        disk        {{ drbd_disk_node1 }};
+    }
+
+    on {{ ha_node2_hostname }} {
+        address     {{ drbd_node2_address }}:{{ drbd_port }};
+        disk        {{ drbd_disk_node2 }};
+    }
+}
