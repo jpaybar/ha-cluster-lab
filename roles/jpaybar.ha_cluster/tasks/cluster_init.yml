@@ -217,6 +217,15 @@
   changed_when: true
   tags: [cluster_init, constraints]
 
+- name: "CLUSTER_INIT | Colocacion: NFS server en nodo con DRBD promoted"
+  ansible.builtin.command:
+    cmd: >
+      pcs constraint colocation add nfs_server
+      with promoted drbd_r0-clone
+      INFINITY
+  changed_when: true
+  tags: [cluster_init, constraints]
+
 - name: "CLUSTER_INIT | Orden: NFS antes que VIP"
   ansible.builtin.command:
     cmd: >
